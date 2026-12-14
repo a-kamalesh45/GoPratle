@@ -1,12 +1,17 @@
 import type { BookingHistory } from '@/types';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 import { EmptyState } from '@/components/dashboard/FeedbackStates';
 import StatusBadge from '@/components/dashboard/StatusBadge';
 
 function getEventTitle(entry: BookingHistory, index: number) {
-  if (entry.action === 'CANCELLED') return 'Booking cancelled';
+  if (entry.action === 'CANCELLED') {
+    return entry.isOverride ? 'Admin override cancellation' : 'Booking cancelled';
+  }
   if (entry.action === 'REPLACED') return 'Professional replaced';
-  return index === 0 ? 'Original booking' : 'Professional booked';
+  if (entry.isOverride) return 'Admin override assignment';
+  return index === 0 || entry.bookingType === 'INITIAL'
+    ? 'Original booking'
+    : 'Replacement booked';
 }
 
 export default function BookingHistoryTimeline({
@@ -18,7 +23,7 @@ export default function BookingHistoryTimeline({
     return (
       <EmptyState
         title="No booking history"
-        message="Booking and cancellation events will be recorded here."
+        message="Booking, cancellation, and reassignment records will appear here chronologically."
       />
     );
   }
@@ -27,14 +32,23 @@ export default function BookingHistoryTimeline({
     <ol className="history-timeline" aria-label="Booking history, oldest first">
       {history.map((entry, index) => (
         <li className="history-entry" key={entry._id}>
+          <div className="history-timestamp-col">
+            <time dateTime={entry.createdAt}>{formatDate(entry.createdAt)}</time>
+            <span>
+              {(entry.bookingType || entry.action).toLowerCase().replace('_', ' ')}
+            </span>
+          </div>
           <span
             className={`timeline-marker timeline-marker-${entry.action.toLowerCase()}`}
             aria-hidden="true"
           />
-          <article className="history-card">
+          <div className="history-entry-body">
             <div className="history-card-heading">
               <div>
-                <p className="history-event-label">{getEventTitle(entry, index)}</p>
+                <p className="history-event-label">
+                  {getEventTitle(entry, index)}
+                  {entry.lateCancellation ? ' · Within 24h cutoff' : ''}
+                </p>
                 <h3>{entry.professionalName}</h3>
               </div>
               <StatusBadge status={entry.action} />
@@ -53,9 +67,13 @@ export default function BookingHistoryTimeline({
               </p>
             ) : null}
             <p className="history-actor">
-              Performed by <strong>{entry.performedBy || 'Not recorded'}</strong>
+              Recorded by{' '}
+              <strong>
+                {entry.performedByName || entry.performedBy || 'System'}
+              </strong>
+              {entry.performedByRole ? ` · ${entry.performedByRole.toLowerCase()}` : ''}
             </p>
-          </article>
+          </div>
         </li>
       ))}
     </ol>

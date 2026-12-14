@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const applyAppendOnlyProtection = require('./appendOnlyPlugin');
+const { BOOKING_ACTIONS, ROLES } = require('../constants/bookingRules');
 
 const bookingHistorySchema = new mongoose.Schema(
   {
@@ -12,6 +14,10 @@ const bookingHistorySchema = new mongoose.Schema(
       ref: 'Proposal',
       required: true,
     },
+    professionalId: {
+      type: String,
+      trim: true,
+    },
     professionalName: {
       type: String,
       required: true,
@@ -24,8 +30,13 @@ const bookingHistorySchema = new mongoose.Schema(
     },
     action: {
       type: String,
-      enum: ['BOOKED', 'CANCELLED', 'REPLACED'],
+      enum: BOOKING_ACTIONS,
       required: true,
+    },
+    bookingType: {
+      type: String,
+      enum: ['INITIAL', 'REASSIGNMENT', 'ADMIN_OVERRIDE', 'CANCELLATION', 'REPLACEMENT'],
+      trim: true,
     },
     reason: {
       type: String,
@@ -37,6 +48,23 @@ const bookingHistorySchema = new mongoose.Schema(
     performedBy: {
       type: String,
       trim: true,
+    },
+    performedByRole: {
+      type: String,
+      enum: [...Object.values(ROLES), 'SYSTEM'],
+      trim: true,
+    },
+    performedByName: {
+      type: String,
+      trim: true,
+    },
+    isOverride: {
+      type: Boolean,
+      default: false,
+    },
+    lateCancellation: {
+      type: Boolean,
+      default: false,
     },
     createdAt: {
       type: Date,
@@ -52,46 +80,8 @@ const bookingHistorySchema = new mongoose.Schema(
 
 bookingHistorySchema.index({ requirementId: 1, createdAt: -1 });
 bookingHistorySchema.index({ proposalId: 1, createdAt: -1 });
+bookingHistorySchema.index({ action: 1, createdAt: -1 });
 
-bookingHistorySchema.pre('save', function preventHistoryEdits() {
-  if (!this.isNew) {
-    throw new Error('Booking history records are append-only');
-  }
-});
-
-bookingHistorySchema.pre(
-  'updateOne',
-  { document: true, query: false },
-  function preventDocumentHistoryUpdate() {
-    throw new Error('Booking history records are append-only');
-  },
-);
-
-bookingHistorySchema.pre(
-  'deleteOne',
-  { document: true, query: false },
-  function preventDocumentHistoryDelete() {
-    throw new Error('Booking history records are append-only');
-  },
-);
-
-for (const operation of [
-  'updateOne',
-  'updateMany',
-  'findOneAndUpdate',
-  'findOneAndReplace',
-  'replaceOne',
-  'deleteOne',
-  'deleteMany',
-  'findOneAndDelete',
-]) {
-  bookingHistorySchema.pre(operation, function preventHistoryMutation() {
-    throw new Error('Booking history records are append-only');
-  });
-}
-
-bookingHistorySchema.pre('bulkWrite', function preventBulkHistoryMutation() {
-  throw new Error('Booking history records are append-only');
-});
+applyAppendOnlyProtection(bookingHistorySchema, 'Booking history records are append-only');
 
 module.exports = mongoose.model('BookingHistory', bookingHistorySchema);

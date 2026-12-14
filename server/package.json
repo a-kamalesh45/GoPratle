@@ -2,13 +2,18 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
+    "seed:reset": "node src/seed/seed.js --reset",
     "test:booking": "node --test tests/bookingService.integration.test.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test:roles": "node --test tests/rbacAndRoles.integration.test.js",
+    "test": "node --test --test-concurrency=1 tests/*.integration.test.js"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +26,7 @@
     "mongoose": "^9.13.4"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "nodemon": "^3.1.14"
   }
 }
