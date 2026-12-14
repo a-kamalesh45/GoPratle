@@ -1,0 +1,7 @@
+const MAX_REASSIGNMENTS = 2;
+const BOOKING_CUTOFF_MS = 24 * 60 * 60 * 1000;
+
+module.exports = {
+  BOOKING_CUTOFF_MS,
+  MAX_REASSIGNMENTS,
+};
